@@ -15,6 +15,7 @@
  * event in your account".
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
 import { createMemoryStore } from "@anyhook/core/store";
 import type { EventStore } from "@anyhook/core/store";
 import { AnyHookClient } from "./client";
@@ -237,7 +238,7 @@ export function createAnyHookMcpServer(opts: ServerOptions = {}): McpServer {
   const ICONS = [{ src: "https://anyhook.net/icon.png", mimeType: "image/png", sizes: ["512x512"] }];
 
   const server = new McpServer(
-    { name: "anyhook", version: "0.7.0", websiteUrl: "https://anyhook.net", icons: ICONS },
+    { name: "anyhook", version: "0.7.1", websiteUrl: "https://anyhook.net", icons: ICONS },
     {
       capabilities: { tools: {}, resources: {} },
       instructions: `Active hosted webhook inboxes receive events while your chat is closed. Reconnect the same AnyHook account and ask “${INBOX_QUESTION}” ` +
@@ -425,7 +426,7 @@ export function createAnyHookMcpServer(opts: ServerOptions = {}): McpServer {
           "Without appSlug a new app is created for the provider first. GitHub sends a signed ping once connected, so the first " +
           "event appears within seconds (anyhook_events). Until the app has a destination (anyhook_destination_add), events are " +
           "received and logged but not forwarded.",
-        inputSchema: accountSchema(connectSchema),
+        inputSchema: z.looseObject(accountSchema(connectSchema)),
       },
       async (input) => {
         if (!client) return noKeyError();
@@ -513,7 +514,7 @@ export function createAnyHookMcpServer(opts: ServerOptions = {}): McpServer {
           "and each run and package install is charged to the monthly compute allowance (anyhook_usage shows both). " +
           "anyhook_code_test runs it on a stored event. Secrets (env.NAME) are set by the user on the app's dashboard page, " +
           "under Code: this tool takes none, so never write a key into the code; anyhook_code_get lists the names set.",
-        inputSchema: accountSchema(codeDeploySchema),
+        inputSchema: z.looseObject(accountSchema(codeDeploySchema)),
       },
       async (input) => {
         if (!client) return noKeyError();

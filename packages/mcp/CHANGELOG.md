@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.7.1]: 2026-12-04
+
+### Fixed
+- `anyhook_code_deploy` sent `secrets`, or `anyhook_connect` sent `provider_key` or `target`, the fields 0.7.0 removed, answers with an error result (`field_removed`) and does nothing. Until now the schema dropped the field without a word and the call reported success, so an old client or a cached tool list deployed code with no secrets set, or got a connect link while its key went unused. The error names the field and the dashboard page to use instead (the app's Code section, or `#connect`), and never repeats the value it was sent. The hosted server at `https://anyhook.net/mcp` does the same.
+
 ## [0.7.0]: 2026-11-22
 
 ### Added

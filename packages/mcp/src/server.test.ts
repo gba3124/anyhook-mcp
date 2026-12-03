@@ -11,6 +11,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createAnyHookMcpServer } from "./server";
 import type { ServerOptions } from "./server";
+import type { AnyHookClient } from "./client";
 
 async function setupClient(opts?: ServerOptions) {
   const server = createAnyHookMcpServer(opts);
@@ -274,5 +275,52 @@ describe("MCP server integration", () => {
     const r = result as { isError: boolean; content: Array<{ text: string }> };
     expect(r.isError).toBe(true);
     expect(r.content[0].text).toContain("Unknown event");
+  });
+});
+
+// #332 took these fields out of the tools. zod drops an unknown key without a
+// word, so an old client sending one got a success that had ignored it.
+describe("fields removed from a tool are refused, not dropped", () => {
+  const FAKE = "obviously-fake-" + "value-123";
+  const cases = [
+    { tool: "anyhook_code_deploy", field: "secrets", args: { appSlug: "billing", code: "export default async () => {}", secrets: { API_KEY: FAKE } }, page: "https://anyhook.net/dashboard/apps/billing#code" },
+    { tool: "anyhook_connect", field: "provider_key", args: { appSlug: "billing", provider_key: FAKE }, page: "https://anyhook.net/dashboard/apps/billing#connect" },
+    { tool: "anyhook_connect", field: "target", args: { appSlug: "billing", target: FAKE }, page: "https://anyhook.net/dashboard/apps/billing#connect" },
+    { tool: "anyhook_connect", field: "provider_key", args: { provider_key: FAKE }, page: "https://anyhook.net/dashboard/apps" },
+  ];
+
+  for (const hosted of [false, true]) {
+    for (const c of cases) {
+      it(`${hosted ? "hosted" : "stdio"} ${c.tool} with ${c.field}${"appSlug" in c.args ? "" : ", no app"}`, async () => {
+        const api = { putCode: vi.fn(), createApp: vi.fn() };
+        const fake = { dashboardUrl: (path: string) => `https://anyhook.net${path}`, ...api } as unknown as AnyHookClient;
+        const { client } = await setupClient({ config: { mode: "remote", apiBase: "https://anyhook.net", apiKey: "k" }, client: fake, hosted });
+        const result = (await client.callTool({ name: c.tool, arguments: c.args })) as { isError?: boolean; content: Array<{ text: string }> };
+        expect(result.isError).toBe(true);
+        const body = JSON.parse(result.content[0].text) as { error: string; detail: string; fix: string };
+        expect(body.error).toBe("field_removed");
+        expect(body.detail).toContain(`${c.field} was removed from ${c.tool}`);
+        expect(body.fix).toContain(c.page);
+        expect(result.content[0].text).not.toContain(FAKE);
+        expect(api.putCode).not.toHaveBeenCalled();
+        expect(api.createApp).not.toHaveBeenCalled();
+      });
+    }
+  }
+
+  it("names every removed field it was sent", async () => {
+    const fake = { dashboardUrl: (path: string) => `https://anyhook.net${path}` } as unknown as AnyHookClient;
+    const { client } = await setupClient({ config: { mode: "remote", apiBase: "https://anyhook.net", apiKey: "k" }, client: fake });
+    const result = (await client.callTool({ name: "anyhook_connect", arguments: { provider_key: FAKE, target: "acme/app" } })) as { content: Array<{ text: string }> };
+    expect(JSON.parse(result.content[0].text).detail).toContain("provider_key and target were removed");
+  });
+
+  it("a call without them still goes through", async () => {
+    const putCode = vi.fn().mockResolvedValue({ ok: true });
+    const fake = { dashboardUrl: (path: string) => `https://anyhook.net${path}`, putCode } as unknown as AnyHookClient;
+    const { client } = await setupClient({ config: { mode: "remote", apiBase: "https://anyhook.net", apiKey: "k" }, client: fake });
+    const result = (await client.callTool({ name: "anyhook_code_deploy", arguments: { appSlug: "billing", code: "export default async () => {}" } })) as { isError?: boolean };
+    expect(result.isError).toBeFalsy();
+    expect(putCode).toHaveBeenCalledWith("billing", { code: "export default async () => {}", schedule: undefined, enabled: undefined });
   });
 });

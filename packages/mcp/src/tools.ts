@@ -593,6 +593,34 @@ export async function handleDestinationAdd(input: { appSlug: string; url: string
 }
 
 /**
+ * Fields a tool took once and no longer does. zod drops a key it does not know
+ * without a word, so an old client, script or cached tool list sending one got
+ * a success that had ignored it (secrets unset, the key unused). These tools
+ * take their input as a `z.looseObject` and refuse such a field by name, with
+ * where to do it instead. The refusal never repeats the value it was sent.
+ */
+const REMOVED_FIELDS = {
+  anyhook_code_deploy: ["secrets"],
+  anyhook_connect: ["provider_key", "target"],
+} as const;
+
+function removedFields(
+  tool: keyof typeof REMOVED_FIELDS,
+  input: object,
+  detail: string,
+  fix: string,
+): ToolResult | null {
+  const sent = REMOVED_FIELDS[tool].filter((field) => field in input);
+  if (sent.length === 0) return null;
+  const names = sent.join(" and ");
+  return asErrorContent({
+    error: "field_removed",
+    detail: `${names} ${sent.length > 1 ? "were" : "was"} removed from ${tool}: ${detail}`,
+    fix,
+  });
+}
+
+/**
  * The provider's key goes from the user into the dashboard, never through the
  * agent: this hands over the app's page, where they paste it, creating the app
  * first when there is none.
@@ -601,6 +629,17 @@ export async function handleConnect(
   input: { provider?: "stripe" | "github"; appSlug?: string },
   client: AnyHookClient
 ) {
+  const removed = removedFields(
+    "anyhook_connect",
+    input,
+    "a provider key no longer passes through the conversation. Nothing was connected or created.",
+    input.appSlug
+      ? `Ask the user to open ${client.dashboardUrl(`/dashboard/apps/${encodeURIComponent(input.appSlug)}#connect`)} ` +
+        "and paste the key under \"Register this URL with Stripe or GitHub\"."
+      : "Call anyhook_connect again with only provider (\"stripe\" or \"github\"): it returns the connect_url where the user " +
+        `pastes the key. An existing app is connected from its page under ${client.dashboardUrl("/dashboard/apps")}.`,
+  );
+  if (removed) return removed;
   try {
     let slug = input.appSlug;
     let created: unknown;
@@ -647,6 +686,14 @@ export async function handleCodeDeploy(
   input: { appSlug: string; code: string; schedule?: string | null; enabled?: boolean },
   client: AnyHookClient
 ) {
+  const removed = removedFields(
+    "anyhook_code_deploy",
+    input,
+    "secret values no longer pass through the conversation. Nothing was deployed.",
+    `Deploy again without secrets. The user sets them on ${client.dashboardUrl(`/dashboard/apps/${encodeURIComponent(input.appSlug)}#code`)} ` +
+      "under Code, and the code reads them as env.NAME; anyhook_code_get lists the names set.",
+  );
+  if (removed) return removed;
   try {
     // Never secrets: the user sets those in the dashboard, and the code reads them as env.NAME.
     return asTextContent(

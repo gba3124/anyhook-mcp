@@ -18,7 +18,8 @@
       "body-parser": ">=2.4.0",
       "proxy-addr": ">=2.0.8 <3",
       "source-map-js": ">=1.2.2 <2",
-      "vite": "8.3.4"
+      "vite": "8.3.4",
+      "cross-spawn": ">=7.1.2 <8"
     }
   }
 }
