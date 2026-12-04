@@ -1,10 +1,8 @@
-# anyhook-mcp
+# AnyHook
 
-An MCP server that gives AI agents eyes on webhooks, inspect events, replay deliveries, mock signed payloads, create apps. Designed for the `45-second AI handler` workflow.
+AnyHook is a hosted webhook inbox. Connect from claude.ai, ChatGPT or Claude Code with OAuth. There’s no server to run. Your inbox keeps receiving webhooks after you close the chat. Come back later to see what arrived.
 
-Apache 2.0 · `npm i -g anyhook-mcp`
-
----
+![Claude using AnyHook to list apps, check plan usage and open recent webhook events](https://raw.githubusercontent.com/gba3124/anyhook-mcp/main/packages/mcp/assets/claude-inbox.png)
 
 ## Receive webhooks between chats
 
@@ -47,7 +45,7 @@ It is for webhooks, not a general tunnel. The sender gets its answer from AnyHoo
 ## Already have an AnyHook account?
 
 Connect the hosted endpoint instead of running anything: add `https://anyhook.net/mcp`
-to Claude Code, claude.ai, Codex or VS Code and sign in through the browser, no key
+to claude.ai, ChatGPT, Claude Code, Codex or VS Code and sign in through the browser, no key
 to copy. Steps for each app: <https://anyhook.net/mcp>.
 
 ## No account yet (local mode)
@@ -163,7 +161,7 @@ Or add the same `mcpServers` entry to your project's `.mcp.json`.
 ## Remote endpoint (no local process)
 
 The same server is hosted at `https://anyhook.net/mcp` (streamable HTTP,
-stateless). Claude Code, claude.ai, Codex and VS Code sign in through the
+stateless). Claude Code, claude.ai, ChatGPT, Codex and VS Code sign in through the
 browser (OAuth), no key to copy: <https://anyhook.net/mcp> has the steps for
 each. Any other client sends `Authorization: Bearer ahk_live_...` with a key
 from the dashboard:

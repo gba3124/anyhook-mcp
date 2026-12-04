@@ -1,10 +1,14 @@
-# AnyHook client packages
+# AnyHook
 
-Source for the npm packages that go with [AnyHook](https://anyhook.net), a webhook relay: change one URL and your webhooks get automatic retries, a full event log, and one-click replay.
+AnyHook is a hosted webhook inbox. Connect from claude.ai, ChatGPT or Claude Code with OAuth. There’s no server to run. Your inbox keeps receiving webhooks after you close the chat. Come back later to see what arrived.
+
+![Claude using AnyHook to list apps, check plan usage and open recent webhook events](packages/mcp/assets/claude-inbox.png)
+
+Add `https://anyhook.net/mcp` as a connector and sign in to AnyHook. Ask “What arrived in my inbox today?” to see recent deliveries.
 
 | Package | npm | What it is |
 |---------|-----|------------|
-| [`anyhook-mcp`](packages/mcp) | [![npm](https://img.shields.io/npm/v/anyhook-mcp)](https://www.npmjs.com/package/anyhook-mcp) | MCP server — lets a coding agent set up and operate webhook infrastructure by itself |
+| [`anyhook-mcp`](packages/mcp) | [![npm](https://img.shields.io/npm/v/anyhook-mcp)](https://www.npmjs.com/package/anyhook-mcp) | Connect to AnyHook over stdio, inspect events and replay deliveries |
 | [`anyhook-verify`](packages/verify) | [![npm](https://img.shields.io/npm/v/anyhook-verify)](https://www.npmjs.com/package/anyhook-verify) | Verify `AnyHook-Signature` headers on your server (HMAC-SHA256, retry-safe) |
 | `@anyhook/core` | not published | Shared internals (signature logic, provider fixtures), bundled into the two above |
 
@@ -22,7 +26,7 @@ sent, so signatures verify. Webhooks only: details in
 ## Connect an agent
 
 Already have an AnyHook account? Add `https://anyhook.net/mcp` to Claude Code,
-claude.ai, Codex or VS Code and sign in through the browser, no key to copy.
+claude.ai, ChatGPT, Codex or VS Code and sign in through the browser, no key to copy.
 Steps for each app, Cursor included: <https://anyhook.net/mcp>.
 
 No account yet? Run the package locally:

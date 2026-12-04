@@ -238,7 +238,7 @@ export function createAnyHookMcpServer(opts: ServerOptions = {}): McpServer {
   const ICONS = [{ src: "https://anyhook.net/icon.png", mimeType: "image/png", sizes: ["512x512"] }];
 
   const server = new McpServer(
-    { name: "anyhook", version: "0.7.1", websiteUrl: "https://anyhook.net", icons: ICONS },
+    { name: "anyhook", version: "0.7.2", websiteUrl: "https://anyhook.net", icons: ICONS },
     {
       capabilities: { tools: {}, resources: {} },
       instructions: `Active hosted webhook inboxes receive events while your chat is closed. Reconnect the same AnyHook account and ask “${INBOX_QUESTION}” ` +
