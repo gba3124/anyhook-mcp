@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "net.anyhook/anyhook",
   "title": "AnyHook",
-  "description": "A webhook inbox for agents: one call returns a live URL. Mock, verify, inspect and replay.",
-  "version": "0.7.1",
+  "description": "Hosted webhook inbox for claude.ai, ChatGPT and Claude Code. Sign in with OAuth and catch up later.",
+  "version": "0.7.2",
   "websiteUrl": "https://anyhook.net",
   "repository": {
     "url": "https://github.com/gba3124/anyhook-mcp",
@@ -15,7 +15,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "anyhook-mcp",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

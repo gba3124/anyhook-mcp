@@ -1,8 +1,8 @@
 {
   "name": "anyhook-mcp",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "type": "module",
-  "description": "AnyHook MCP server, gives AI agents eyes on webhooks (inspect, replay, mock, verify) for Stripe, GitHub, OpenAI, Anthropic, LangChain, and more. `listen` forwards webhooks to localhost with no account.",
+  "description": "AnyHook hosts your webhook inbox. Connect from claude.ai, ChatGPT or Claude Code with OAuth. Your inbox keeps receiving events after you close the chat.",
   "license": "Apache-2.0",
   "author": "Owen Cheng",
   "homepage": "https://anyhook.net",
@@ -18,17 +18,16 @@
     "mcp",
     "model-context-protocol",
     "webhook",
-    "webhooks",
-    "localhost",
-    "webhook-forwarding",
+    "webhook-inbox",
+    "hosted-webhooks",
     "claude",
-    "cursor",
-    "ai-agent",
+    "claude-code",
+    "chatgpt",
+    "oauth",
+    "webhook-forwarding",
+    "webhook-testing",
     "stripe",
-    "github",
-    "anthropic",
-    "openai",
-    "langchain"
+    "github"
   ],
   "mcpName": "net.anyhook/anyhook",
   "bin": {
@@ -47,7 +46,8 @@
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
-    "server.json"
+    "server.json",
+    "assets/claude-inbox.png"
   ],
   "engines": {
     "node": ">=20"

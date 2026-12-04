@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "description": "AnyHook core, signature verification, mock generation, event store, forwarder.",
+  "description": "Internal tools for AnyHook’s hosted webhook inbox. Verifies signatures, generates test events and handles event storage and forwarding.",
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",

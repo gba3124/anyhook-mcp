@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.7.2]: 2026-12-04
+
+### Changed
+- The package and Registry descriptions now explain how to connect to the hosted inbox. The README shows the connector in use on claude.ai.
+
 ## [0.7.1]: 2026-12-04
 
 ### Fixed
