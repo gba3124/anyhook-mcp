@@ -2,9 +2,9 @@
 
 AnyHook is a hosted webhook inbox. Connect from claude.ai, ChatGPT or Claude Code with OAuth. There’s no server to run. Your inbox keeps receiving webhooks after you close the chat. Come back later to see what arrived.
 
-![Claude using AnyHook to list apps, check plan usage and open recent webhook events](packages/mcp/assets/claude-inbox.png)
+![Example AnyHook recap of two webhooks received while chat was closed. The creation webhook for order #1042 was delivered (HTTP 200). The shipment webhook for order #1043 needs attention (HTTP 503).](packages/mcp/assets/webhook-inbox-hero.png)
 
-Add `https://anyhook.net/mcp` as a connector and sign in to AnyHook. Ask “What arrived in my inbox today?” to see recent deliveries.
+Add `https://anyhook.net/mcp` as a connector and sign in to AnyHook. Ask “What arrived overnight, and what needs attention?”
 
 | Package | npm | What it is |
 |---------|-----|------------|

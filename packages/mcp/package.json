@@ -47,7 +47,7 @@
     "CHANGELOG.md",
     "LICENSE",
     "server.json",
-    "assets/claude-inbox.png"
+    "assets/webhook-inbox-hero.png"
   ],
   "engines": {
     "node": ">=20"
