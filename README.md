@@ -23,6 +23,14 @@ account. The URL survives a restart, and your server gets the bytes the provider
 sent, so signatures verify. Webhooks only: details in
 [`packages/mcp`](packages/mcp#forward-webhooks-to-localhost).
 
+## Starter receivers
+
+Need a server that answers 200? [`examples/`](examples) has one-click Vercel
+receivers for [Stripe](examples/stripe), [Shopify](examples/shopify),
+[GitHub](examples/github) and [any other sender](examples/generic). Each
+checks the signature, dedupes on the event id, and walks you from deploy to
+"Delivered · 200" in AnyHook.
+
 ## Connect an agent
 
 Already have an AnyHook account? Add `https://anyhook.net/mcp` to Claude Code,
