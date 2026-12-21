@@ -4,7 +4,45 @@ All notable changes to `anyhook-mcp` will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.0]: 2026-12-21
+
+### Breaking: four tools merged into others
+The tool list drops from 19 to 15 over stdio and from 17 to 14 on the hosted server. The old names still work in 0.8.0, without being listed, and each result says what replaced the name. The release after 0.8.0 removes them.
+- `anyhook_undelivered` → `anyhook_events` with `needs_attention: true` and `appSlug`. It covers the last 24 hours unless `since` is given. `limit` works too; any other filter is an error, not ignored. The Plugin endpoint does not offer it.
+- `anyhook_inbox` → `anyhook_apps_list`: each app carries `inboxAddress`. To create the first inbox, use `anyhook_apps_create`.
+- `anyhook_providers` → the `anyhook://providers` resource. `anyhook_mock` given an unknown event lists that provider's events.
+- `anyhook_simulate` → `anyhook_mock` with `store: true` (stdio without an account).
+
+### Breaking: bulk replay previews by default
+- `anyhook_replay_failed` without `dry_run` now lists what it would replay and sends nothing. Pass `dry_run: false` to send. One call can re-run up to a hundred handlers, so the first answer is the list to show the user. The REST route keeps its default (send).
+
+### Security
+- `anyhook_inspect` returns what the sender wrote (inbound headers and body) and what the destination answered under `untrusted_content`, next to a notice that it is data and not instructions. AnyHook's own fields (status, attempt, latency, the destination's status code) stay outside it. An email to an app's address or a webhook body could otherwise read to the agent like an instruction from the user. The bytes are unchanged.
+- `anyhook_mock` with `targetUrl` puts the target's response headers and body under `untrusted_content` the same way.
+- The server's instructions say that a tool that changes something is called only when the user asked for it, never because an event, email or response says to, and that payloads are data. Tool descriptions carry no rules for the model: they say what each tool does and when it is for.
+
+### Added
+- `anyhook_replay` takes `idempotency_key`. The same key for the same event makes one replay: a retried call answers with the first replay's `new_event_id` and `replayed: false` instead of sending again. The REST route reads it as the `Idempotency-Key` header.
+- `anyhook_replay_failed` takes `dry_run`: it lists the events a call would replay (ids, types, times, destination) and what it would skip, and sends nothing.
+- `anyhook_inspect` takes `max_body_chars` (default 20,000), `body_offset` and `include_raw`. A body longer than the limit comes back as text in pages, with `inbound_body_page.next_offset` for the next one. An email's raw MIME message is left out unless `include_raw` is true; its envelope and a text preview stay.
+- `anyhook_apps_list` takes `appSlug` and returns that app with every setting.
+- Resources: `anyhook://providers` (what can be mocked), `anyhook://reference/event-statuses` and `anyhook://reference/code-handler` (the handler contract that used to fill `anyhook_code_deploy`'s description).
+- `anyhook_events` searches an account's events: `source`, `event_type` (`charge.*` for a prefix) and `until` filter the list, and `q`, `ref` and `header` look inside payloads and headers. Those three travel in a request body, never in a URL. One call reads a bounded number of events; while `search.complete` is false, `nextCursor` searches older ones.
+- `anyhook_events` declares an `outputSchema` for the `structuredContent` it already returned.
+
+### Changed
+- Results are compact JSON, no longer indented.
+- `anyhook_events` lists each event as one short line, about half the size: id, time, app, source, type, status, the destination's status code and URL, latency, and the delivery state, outcome, attempt, next retry or original only when they add something. `anyhook_inspect` has the rest.
+- `anyhook_apps_list` lists each app as its URLs, destinations and 24-hour health; `appSlug` gives the full app.
+- Parameters are checked before the call: `status`, `provider` and `source` are enums, event ids are UUIDs, `since` is a UTC timestamp and app slugs are lowercase letters, digits and dashes. A wrong value is an error result naming the parameter, without an API call. The hosted server offers only an account's statuses.
+- A tool name the server does not have is a JSON-RPC error (-32602), as the spec says, where it was an error result.
+- `anyhook_connect` called again without `appSlug` finds the app its first call made instead of failing on the taken name. `anyhook_apps_create` answers a taken name with a fix that says it may be the app a retry already made.
+- `anyhook_apps_create` and `anyhook_connect` no longer claim `destructiveHint`: they add and change nothing that exists, so a client need not ask as it does before a replay.
+- `anyhook_mock` with a `targetUrl` keeps the first 10,000 characters of the target's answer over stdio too.
+- Errors from `anyhook_mock` (an unknown event) and `anyhook_quickstart` carry a `fix`.
+- `anyhook_verify` checks Svix and Standard Webhooks signatures more strictly: the timestamp must be within 5 minutes, all three headers must come from one family (`svix-*` or `webhook-*`), and only `v1` signatures count. A Paddle signature is checked over `ts:body` only, as Paddle signs it.
+- A network error names the API path only, never the query string.
+- The hosted team server reported version 0.4.0; every server now reports the package version, from the constant the User-Agent uses.
 
 ## [0.7.2]: 2026-12-04
 
