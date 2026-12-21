@@ -11,6 +11,10 @@
  *   - extractSpkiFromCert(der): SPKI bytes from X.509 cert (PayPal helper)
  */
 
+import { readSvix, SVIX_TOLERANCE_S, withinWindow } from "./svix";
+export { readSvix, SVIX_FAMILIES, SVIX_TOLERANCE_S, svixKeyBytes, withinWindow } from "./svix";
+export type { SvixFamily, SvixTuple } from "./svix";
+
 export type Provider =
   | "stripe"
   | "github"
@@ -265,24 +269,20 @@ async function verifyVercel(payload: string, sigHeader: string, secret: string):
 }
 
 async function verifySvix(payload: string, headers: Headers, secret: string): Promise<boolean> {
-  const id = headers.get("svix-id") ?? headers.get("webhook-id");
-  const timestamp = headers.get("svix-timestamp") ?? headers.get("webhook-timestamp");
-  const signature = headers.get("svix-signature") ?? headers.get("webhook-signature");
-  if (!id || !timestamp || !signature) return false;
+  // One reading of the headers, shared with the forwarder that signs them again
+  // (./svix): one family whole, both only if identical, v1 entries only.
+  const tuple = readSvix((name) => headers.get(name));
+  if (!tuple) return false;
+  const { id, timestamp } = tuple;
+  if (!withinWindow(timestamp, Date.now(), SVIX_TOLERANCE_S)) return false;
 
   const signedPayload = `${id}.${timestamp}.${payload}`;
-  const expectedSignatures = signature
-    .split(" ")
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => {
-      const sections = part.split(",");
-      return sections.length === 2 ? sections[1] : "";
-    })
-    .filter(Boolean);
-  if (expectedSignatures.length === 0) return false;
+  const expectedSignatures = tuple.signatures;
 
   try {
+    // The key is read loosely here (url-safe, unpadded), as it always was, so a
+    // saved secret that verified yesterday still does; the forwarder signs only
+    // with a canonical one (svixKeyBytes).
     const key = await crypto.subtle.importKey(
       "raw",
       decodeSvixSecret(secret),
@@ -369,16 +369,13 @@ async function verifyPaddle(payload: string, sigHeader: string, secret: string):
       false,
       ["sign"]
     );
-    // Paddle docs specify colon separator; try period as well for robustness
-    const candidates = [`${timestamp}:${payload}`, `${timestamp}.${payload}`];
-    for (const candidate of candidates) {
-      const hmac = await crypto.subtle.sign("HMAC", key, encoder.encode(candidate));
-      const hex = Array.from(new Uint8Array(hmac))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-      if (signatures.some((sig) => timingSafeEqual(hex, sig))) return true;
-    }
-    return false;
+    // Paddle signs "ts:body", colon only. A period would make it Stripe's
+    // signed input, and a key used for both could pass one for the other.
+    const hmac = await crypto.subtle.sign("HMAC", key, encoder.encode(`${timestamp}:${payload}`));
+    const hex = Array.from(new Uint8Array(hmac))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    return signatures.some((sig) => timingSafeEqual(hex, sig));
   } catch {
     return false;
   }

@@ -98,7 +98,8 @@ export class AnyHookClient {
     } catch (err) {
       throw new AnyHookApiError(
         0,
-        `Network error contacting ${url}: ${err instanceof Error ? err.message : String(err)}`
+        // The path only: a query string can carry search values (an email, an order id).
+        `Network error contacting ${url.split("?")[0]}: ${err instanceof Error ? err.message.split("?")[0] : String(err).split("?")[0]}`
       );
     }
 
@@ -129,13 +130,32 @@ export class AnyHookClient {
     limit?: number;
     since?: string;
     cursor?: string;
-  }): Promise<{ events: RemoteEvent[]; nextCursor?: string | null }> {
+    /** Search (GET /api/v1/events): the record's columns, and inside the payload q, ref and header. */
+    source?: string;
+    event_type?: string;
+    until?: string;
+    q?: string;
+    ref?: string;
+    header?: string;
+  }): Promise<{ events: RemoteEvent[]; nextCursor?: string | null; search?: Record<string, unknown> }> {
     const qs = new URLSearchParams();
     if (params.appSlug) qs.set("app_slug", params.appSlug);
     if (params.status) qs.set("status", params.status);
     if (params.limit) qs.set("limit", String(params.limit));
     if (params.since) qs.set("since", params.since);
     if (params.cursor) qs.set("cursor", params.cursor);
+    for (const name of ["source", "event_type", "until", "q", "ref", "header"] as const) {
+      const value = params[name];
+      if (value) qs.set(name, value);
+    }
+    // A search inside payloads goes in a body (POST /api/v1/events/search), so its values stay out of URLs and logs.
+    if (params.q || params.ref || params.header) {
+      return this.request("/api/v1/events/search", {
+        method: "POST",
+        headers: { "X-AnyHook-Tool": "anyhook_events" },
+        body: JSON.stringify(Object.fromEntries(qs)),
+      });
+    }
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return this.request(`/api/v1/events${suffix}`, { headers: { "X-AnyHook-Tool": "anyhook_events" } });
   }
@@ -148,9 +168,14 @@ export class AnyHookClient {
     return this.request(`/api/v1/events/${encodeURIComponent(id)}`, { headers: { "X-AnyHook-Tool": "anyhook_inspect" } });
   }
 
-  async replayEvent(id: string): Promise<unknown> {
+  /**
+   * Replay one event. With an idempotency key, a second call with the same key
+   * (a retry after a lost answer) returns the first replay instead of sending again.
+   */
+  async replayEvent(id: string, idempotencyKey?: string): Promise<unknown> {
     return this.request(`/api/v1/events/${encodeURIComponent(id)}/replay`, {
       method: "POST",
+      ...(idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : {}),
     });
   }
 
@@ -204,18 +229,25 @@ export class AnyHookClient {
 
   async listUndelivered(
     appSlug: string,
-    limit?: number
+    limit?: number,
+    since?: string
   ): Promise<{ events: RemoteEvent[] }> {
-    const qs = limit ? `?limit=${limit}` : "";
+    const params = new URLSearchParams();
+    if (limit) params.set("limit", String(limit));
+    if (since) params.set("since", since);
+    const qs = params.size ? `?${params}` : "";
     return this.request(
       `/api/v1/apps/${encodeURIComponent(appSlug)}/events/undelivered${qs}`
     );
   }
 
-  /** Failed events oldest first, received after `since` (default: 24 hours ago), at most `limit` (default 50, up to 100). */
+  /**
+   * Failed events oldest first, received after `since` (default: 24 hours ago), at most `limit` (default 50, up to 100).
+   * With dry_run, the events that would be replayed are listed and nothing is sent.
+   */
   async replayFailedForApp(
     appSlug: string,
-    opts: { since?: string; limit?: number } = {}
+    opts: { since?: string; limit?: number; dry_run?: boolean } = {}
   ): Promise<unknown> {
     return this.request(
       `/api/v1/apps/${encodeURIComponent(appSlug)}/replay-failed`,

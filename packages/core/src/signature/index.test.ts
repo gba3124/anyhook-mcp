@@ -2,7 +2,7 @@
  * Signature module, comprehensive test suite.
  * Covers all 19 provider verifiers, source detection, and PayPal helpers.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { detectSource, verifySignature, crc32, extractSpkiFromCert } from "./index";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -317,6 +317,85 @@ describe("verifySignature, all providers", () => {
       "svix-signature": `v1,${sig}`,
     });
     expect(await verifySignature("svix", headers, body, svixSecret, url)).toBe(true);
+  });
+
+  describe("Svix: one header family, and a timestamp within 5 minutes", () => {
+    const rawSecretBytes = new Uint8Array(24).fill(7);
+    const svixSecret = `whsec_${Buffer.from(rawSecretBytes).toString("base64")}`;
+    const sign = async (id: string, ts: string) => {
+      const key = await crypto.subtle.importKey("raw", rawSecretBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${id}.${ts}.${body}`));
+      return `v1,${Buffer.from(new Uint8Array(mac)).toString("base64")}`;
+    };
+    const now = () => Math.floor(Date.now() / 1000);
+
+    it("accepts a timestamp 300 seconds old and refuses one 301 seconds old, or as far ahead", async () => {
+      // On a whole second, so the boundary is exact.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(1_766_000_000_000);
+      onTestFinished(() => { vi.useRealTimers(); });
+      for (const [offset, ok] of [[-300, true], [-301, false], [301, false]] as const) {
+        const ts = String(now() + offset);
+        const headers = new Headers({ "svix-id": "msg_1", "svix-timestamp": ts, "svix-signature": await sign("msg_1", ts) });
+        expect(await verifySignature("svix", headers, body, svixSecret, url)).toBe(ok);
+      }
+    });
+
+    it("refuses a timestamp that is not plain seconds", async () => {
+      const ts = `${now()}.5`;
+      const headers = new Headers({ "svix-id": "msg_1", "svix-timestamp": ts, "svix-signature": await sign("msg_1", ts) });
+      expect(await verifySignature("svix", headers, body, svixSecret, url)).toBe(false);
+    });
+
+    it("checks one family whole, never an id from one and a signature from the other", async () => {
+      const ts = String(now());
+      // A complete webhook-* tuple plus a stray svix-id: a partial family is no tuple at all (./svix, shared with the forwarder).
+      const mixed = new Headers({ "svix-id": "msg_other", "webhook-id": "msg_1", "webhook-timestamp": ts, "webhook-signature": await sign("msg_1", ts) });
+      expect(await verifySignature("svix", mixed, body, svixSecret, url)).toBe(false);
+      // Signed over the stray id: a per-header fallback would have read svix-id with webhook-*'s signature.
+      const spliced = new Headers({ "svix-id": "msg_other", "webhook-id": "msg_1", "webhook-timestamp": ts, "webhook-signature": await sign("msg_other", ts) });
+      expect(await verifySignature("svix", spliced, body, svixSecret, url)).toBe(false);
+      // webhook-* alone is a whole family.
+      const standard = new Headers({ "webhook-id": "msg_1", "webhook-timestamp": ts, "webhook-signature": await sign("msg_1", ts) });
+      expect(await verifySignature("svix", standard, body, svixSecret, url)).toBe(true);
+    });
+
+    it("accepts both families only when they are identical", async () => {
+      const ts = String(now());
+      const sig = await sign("msg_1", ts);
+      const both = { "svix-id": "msg_1", "svix-timestamp": ts, "svix-signature": sig, "webhook-id": "msg_1", "webhook-timestamp": ts, "webhook-signature": sig };
+      expect(await verifySignature("svix", new Headers(both), body, svixSecret, url)).toBe(true);
+      const other = await sign("msg_2", ts);
+      const differing = { ...both, "webhook-id": "msg_2", "webhook-signature": other };
+      expect(await verifySignature("svix", new Headers(differing), body, svixSecret, url)).toBe(false);
+    });
+
+    it("reads v1 entries only: another version label with the right MAC is not a signature", async () => {
+      const ts = String(now());
+      const mac = (await sign("msg_1", ts)).slice(3);
+      const v2 = new Headers({ "svix-id": "msg_1", "svix-timestamp": ts, "svix-signature": `v2,${mac}` });
+      expect(await verifySignature("svix", v2, body, svixSecret, url)).toBe(false);
+    });
+
+    it("a fractional boundary: 300 s exactly passes, 300.001 s does not (the forwarder counts the same way)", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      onTestFinished(() => { vi.useRealTimers(); });
+      const ts = "1766000000";
+      const headers = new Headers({ "svix-id": "msg_1", "svix-timestamp": ts, "svix-signature": await sign("msg_1", ts) });
+      vi.setSystemTime(1_766_000_300_000);
+      expect(await verifySignature("svix", headers, body, svixSecret, url)).toBe(true);
+      vi.setSystemTime(1_766_000_300_001);
+      expect(await verifySignature("svix", headers, body, svixSecret, url)).toBe(false);
+      vi.setSystemTime(1_766_000_300_400);
+      expect(await verifySignature("svix", headers, body, svixSecret, url)).toBe(false);
+    });
+  });
+
+  it("Paddle: refuses a signature over ts.body (Stripe's signed input), colon only", async () => {
+    const ts = Math.floor(Date.now() / 1000).toString();
+    const sig = await hmacHex(`${ts}.${body}`, secret, "SHA-256");
+    const headers = new Headers({ "paddle-signature": `ts=${ts};h1=${sig}` });
+    expect(await verifySignature("paddle", headers, body, secret, url)).toBe(false);
   });
 
   it("verifies SendGrid ECDSA signature", async () => {

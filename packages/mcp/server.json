@@ -3,7 +3,7 @@
   "name": "net.anyhook/anyhook",
   "title": "AnyHook",
   "description": "Hosted webhook inbox for claude.ai, ChatGPT and Claude Code. Sign in with OAuth and catch up later.",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "websiteUrl": "https://anyhook.net",
   "repository": {
     "url": "https://github.com/gba3124/anyhook-mcp",
@@ -15,7 +15,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "anyhook-mcp",
-      "version": "0.7.2",
+      "version": "0.8.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

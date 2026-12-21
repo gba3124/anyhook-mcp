@@ -2,7 +2,7 @@
 
 AnyHook is a hosted webhook inbox. Connect from claude.ai, ChatGPT or Claude Code with OAuth. There’s no server to run. Your inbox keeps receiving webhooks after you close the chat. Come back later to see what arrived.
 
-![Example AnyHook recap of two webhooks received while chat was closed. The creation webhook for order #1042 was delivered (HTTP 200). The shipment webhook for order #1043 needs attention (HTTP 503).](/packages/mcp/assets/webhook-inbox-hero.png)
+![Example AnyHook recap of two webhooks received while chat was closed. The creation webhook for order #1042 was delivered (HTTP 200). The shipment webhook for order #1043 needs attention (HTTP 503).](https://raw.githubusercontent.com/gba3124/anyhook-mcp/main/packages/mcp/assets/webhook-inbox-hero.png)
 
 ## Receive webhooks between chats
 
@@ -66,19 +66,32 @@ It is a new endpoint, not an account you already have.
 
 Drop this MCP server into Claude Desktop / Cursor / Claude Code and your agent can:
 
-- `anyhook_apps_list`, see every app in your AnyHook account with its inbound URL
+- `anyhook_quickstart`, create a free seven-day inbox with no account; listed only without a key
+- `anyhook_apps_list`, see every app in your AnyHook account with its inbound URL and its email address
 - `anyhook_apps_create`, spin up a new app from a prompt
 - `anyhook_destination_add`, forward an existing app's events to a URL
 - `anyhook_connect`, send the user to the app's page, where they paste a Stripe key or GitHub token once: the webhook is registered at the provider and signature-checked from the first event (the key never passes through the chat and is not stored)
-- `anyhook_events`, list recent events, filter by app / status
-- `anyhook_inspect`, pull a single event's headers and body
+- `anyhook_events`, list recent events, filter by app / status, or with `needs_attention` only those that have not reached a destination: failed, held, still retrying, or logged while `listen` was stopped
+- `anyhook_inspect`, pull a single event's headers and body (a long body in pages of `max_body_chars`)
 - `anyhook_replay`, re-send a stored event to its destinations (outside the monthly quota, within a daily replay limit and the compute allowance; an event held for quota counts as new)
-- `anyhook_undelivered`, list events that have not reached a destination: failed, held, still retrying, or logged while `listen` was stopped
 - `anyhook_usage`, the plan's limits and what the account has used of each, with when they reset
-- `anyhook_replay_failed`, bulk-replay an app's failed events, oldest first (the last 24 hours and 50 per call by default, up to 100), saying when more are waiting
-- `anyhook_mock`, generate a signed Stripe / GitHub / Slack payload for local handler testing
+- `anyhook_replay_failed`, bulk-replay an app's failed events, oldest first (the last 24 hours and 50 per call by default, up to 100), saying when more are waiting. By default it only lists what it would replay; `dry_run: false` sends
+- `anyhook_code_get`, read the code that runs on an app's events, the names of its secrets and the runs used this month
+- `anyhook_code_deploy`, save a handler that runs on every event an app receives, in an isolated sandbox, and optionally on a cron schedule (Pro and Scale; secrets are set in the dashboard, never through the chat)
+- `anyhook_code_test`, run the saved handler on a stored event or a body you give, and see its logs and return value (it counts as a run)
+- `anyhook_mock`, generate a signed Stripe / GitHub / Slack payload for local handler testing (`store: true` without an account keeps it in memory for `anyhook_events` and `anyhook_inspect`)
 - `anyhook_verify`, verify any incoming signature against your secret
-- `anyhook_providers`, list the providers `anyhook_mock` can generate, with their event types
+- The `anyhook://providers` resource lists the providers `anyhook_mock` can generate, with their event types
+
+Upgrading from 0.7: 0.8.0 merged four tools into others. The old names still work
+in 0.8.0, though they are no longer listed, and the release after it removes them.
+
+| Old name | Use instead |
+|---|---|
+| `anyhook_undelivered` | `anyhook_events` with `needs_attention: true` and `appSlug` |
+| `anyhook_inbox` | `anyhook_apps_list`: every app carries its `inboxAddress` |
+| `anyhook_providers` | the `anyhook://providers` resource |
+| `anyhook_simulate` | `anyhook_mock` with `store: true` |
 
 The inbound URL an app gives you accepts webhook POSTs and also answers provider
 setup handshakes automatically: Meta's `GET` carrying `hub.mode=subscribe` gets its
@@ -90,7 +103,7 @@ Two modes:
 | Mode | When | What works |
 |---|---|---|
 | **remote** | `ANYHOOK_API_KEY` is set | All tools above, live against your AnyHook account |
-| **local** | No API key | Provider toolkit (`mock` / `verify` / `providers`) + an in-memory store you can simulate events into. Useful for trying it out before signing up. |
+| **local** | No API key | Provider toolkit (`anyhook_mock`, `anyhook_verify`) + an in-memory store `anyhook_mock` can keep events in. Useful for trying it out before signing up. |
 
 ---
 
@@ -189,7 +202,7 @@ Skip the env var:
 }
 ```
 
-The agent gets `anyhook_mock`, `anyhook_verify`, `anyhook_providers`, `anyhook_simulate`, `anyhook_events` (against memory store), and `anyhook_inspect` (against memory store). Useful for "generate me a signed Stripe `payment_intent.succeeded` and POST it to localhost:3000" flows during local dev.
+The agent gets `anyhook_mock` (with `store: true` to keep the event in memory), `anyhook_verify`, `anyhook_events` (against memory store), and `anyhook_inspect` (against memory store). Useful for "generate me a signed Stripe `payment_intent.succeeded` and POST it to localhost:3000" flows during local dev.
 
 ---
 
@@ -199,7 +212,7 @@ The agent gets `anyhook_mock`, `anyhook_verify`, `anyhook_providers`, `anyhook_s
 
 > "Show me undelivered events for the `stripe-prod` app from the last hour, then replay them."
 
-The agent calls `anyhook_undelivered` then `anyhook_replay` for each, surfacing the responses inline.
+The agent calls `anyhook_events` with `needs_attention`, then `anyhook_replay_failed`, which first lists what it would replay and sends once called with `dry_run: false`.
 
 **Create an app for a new integration:**
 

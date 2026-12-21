@@ -1,6 +1,6 @@
 {
   "name": "anyhook-mcp",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "type": "module",
   "description": "AnyHook hosts your webhook inbox. Connect from claude.ai, ChatGPT or Claude Code with OAuth. Your inbox keeps receiving events after you close the chat.",
   "license": "Apache-2.0",
